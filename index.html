@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de PIX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .pix-gradient {
+            background: linear-gradient(135deg, #32bcad 0%, #2a9d8f 100%);
+        }
+
+        .loader {
+            border-top-color: #32bcad;
+            animation: spinner 0.6s linear infinite;
+        }
+
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .success-checkmark {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto;
+        }
+
+        .animate-pop {
+            animation: pop 0.3s ease-out;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Container Principal -->
+    <div id="app" class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-pop">
+        
+        <!-- Header -->
+        <div class="pix-gradient p-6 text-white text-center">
+            <div class="flex justify-between items-center mb-4">
+                <button class="hover:bg-white/20 p-2 rounded-full transition"><i class="fas fa-chevron-left"></i></button>
+                <span class="font-semibold uppercase tracking-widest text-sm">Pagamento PIX</span>
+                <button class="hover:bg-white/20 p-2 rounded-full transition"><i class="fas fa-question-circle"></i></button>
+            </div>
+            <div class="text-3xl font-bold mb-1">R$ <span id="display-amount">0,00</span></div>
+            <p class="text-white/80 text-sm">Pagamento para Loja Exemplo LTDA</p>
+        </div>
+
+        <!-- Conteúdo Dinâmico -->
+        <div id="main-content" class="p-6">
+            
+            <!-- Etapa 1: Entrada de Valor -->
+            <div id="step-amount" class="space-y-6">
+                <div>
+                    <label class="block text-gray-500 text-xs font-bold uppercase mb-2">Quanto deseja transferir?</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold">R$</span>
+                        <input type="number" id="input-amount" placeholder="0,00" step="0.01" 
+                            class="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-[#32bcad] focus:outline-none text-2xl font-semibold transition">
+                    </div>
+                </div>
+                
+                <button onclick="goToQR()" class="w-full pix-gradient text-white font-bold py-4 rounded-2xl shadow-lg hover:brightness-110 active:scale-95 transition">
+                    Gerar QR Code / Chave
+                </button>
+            </div>
+
+            <!-- Etapa 2: QR Code e Copia e Cola -->
+            <div id="step-qr" class="hidden space-y-6 text-center">
+                <div class="bg-gray-100 p-4 rounded-2xl inline-block mx-auto">
+                    <!-- Placeholder de QR Code usando SVG -->
+                    <svg width="200" height="200" viewBox="0 0 200 200" class="mx-auto">
+                        <rect width="200" height="200" fill="white" />
+                        <path d="M20,20 h40 v40 h-40 z M140,20 h40 v40 h-40 z M20,140 h40 v40 h-40 z" fill="#2a9d8f"/>
+                        <rect x="70" y="70" width="60" height="60" fill="#32bcad" />
+                        <path d="M20,70 h10 v10 h-10 z M40,90 h20 v20 h-20 z M100,20 h20 v20 h-20 z M160,80 h20 v20 h-20 z" fill="#2a9d8f"/>
+                    </svg>
+                </div>
+
+                <div class="space-y-2">
+                    <p class="text-gray-500 text-sm">Escaneie o código acima ou copie a chave abaixo:</p>
+                    <div class="flex items-center bg-gray-50 p-3 rounded-xl border border-dashed border-gray-300">
+                        <code class="text-xs text-gray-600 truncate flex-1 text-left" id="pix-key">
+                            00020126580014BR.GOV.BCB.PIX0136892347-1234-4321-8888-999988887777
+                        </code>
+                        <button onclick="copyKey()" class="ml-2 text-[#2a9d8f] hover:bg-teal-50 p-2 rounded-lg transition" title="Copiar chave">
+                            <i class="far fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="processPayment()" class="w-full py-4 border-2 border-[#32bcad] text-[#2a9d8f] font-bold rounded-2xl hover:bg-teal-50 transition">
+                    Simular Confirmação do Banco
+                </button>
+            </div>
+
+            <!-- Etapa 3: Loading -->
+            <div id="step-loading" class="hidden py-12 text-center">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-16 w-16 mx-auto mb-4"></div>
+                <p class="text-gray-600 font-medium">Processando transferência...</p>
+                <p class="text-gray-400 text-xs mt-2">Estamos verificando os dados com o Banco Central</p>
+            </div>
+
+            <!-- Etapa 4: Sucesso -->
+            <div id="step-success" class="hidden py-8 text-center animate-pop">
+                <div class="bg-green-100 text-green-500 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl">
+                    <i class="fas fa-check"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Pagamento Realizado!</h2>
+                <p class="text-gray-500 mb-8">O valor de <strong id="final-amount">R$ 0,00</strong> foi enviado com sucesso para Loja Exemplo LTDA.</p>
+                
+                <div class="space-y-3">
+                    <button onclick="resetSim()" class="w-full py-4 bg-gray-800 text-white font-bold rounded-2xl hover:bg-gray-900 transition">
+                        Nova Transferência
+                    </button>
+                    <button class="w-full py-3 text-gray-500 font-medium hover:text-gray-700 transition">
+                        Ver Comprovante
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer / Feedback Toast -->
+        <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full text-sm font-medium opacity-0 transition-opacity pointer-events-none">
+            Chave copiada com sucesso!
+        </div>
+    </div>
+
+    <script>
+        // Funções de Navegação e Lógica
+        const steps = ['step-amount', 'step-qr', 'step-loading', 'step-success'];
+        let currentAmount = 0;
+
+        function showStep(stepId) {
+            steps.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(stepId).classList.remove('hidden');
+        }
+
+        function formatCurrency(value) {
+            return parseFloat(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function goToQR() {
+            const input = document.getElementById('input-amount');
+            if (!input.value || input.value <= 0) {
+                showToast("Por favor, insira um valor válido.");
+                return;
+            }
+            
+            currentAmount = input.value;
+            document.getElementById('display-amount').innerText = formatCurrency(currentAmount);
+            showStep('step-qr');
+        }
+
+        function copyKey() {
+            const keyText = document.getElementById('pix-key').innerText;
+            const tempInput = document.createElement('input');
+            tempInput.value = keyText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            showToast("Chave PIX copiada!");
+        }
+
+        function processPayment() {
+            showStep('step-loading');
+            
+            // Simula delay de rede/processamento
+            setTimeout(() => {
+                document.getElementById('final-amount').innerText = "R$ " + formatCurrency(currentAmount);
+                showStep('step-success');
+            }, 2500);
+        }
+
+        function resetSim() {
+            document.getElementById('input-amount').value = '';
+            document.getElementById('display-amount').innerText = '0,00';
+            showStep('step-amount');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 2000);
+        }
+
+        // Permitir Enter no input
+        document.getElementById('input-amount').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                goToQR();
+            }
+        });
+    </script>
+</body>
+</html>
